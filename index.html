@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>XAUUSD Fib signal</title>
+<meta name="robots" content="noindex">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';style-src 'unsafe-inline' https://fonts.googleapis.com;font-src https://fonts.gstatic.com;script-src 'unsafe-inline';connect-src 'self' https://api.github.com https://raw.githubusercontent.com;img-src data:">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%2306222e'/><circle cx='16' cy='16' r='10' fill='none' stroke='%23ffc93d' stroke-width='3'/></svg>">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#06222e;--deep:#041a24;--line:#1d4555;--ink:#e6f5fa;--dim:#94b7c4;--sell:#ff5c8f;--buy:#35d6a4;--gold:#ffc93d}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans Thai",system-ui,sans-serif;font-variant-numeric:tabular-nums}
+.band{padding:28px max(5vw,16px)}.in{max-width:1200px;margin:auto}
+header{display:flex;flex-wrap:wrap;gap:4px 20px;align-items:center;justify-content:space-between}
+h1{font-size:20px;margin:0;font-weight:600}h2{font-size:22px;margin:0 0 14px;line-height:1.3}
+#live{color:var(--dim);font-size:14px}#live::before{content:"";display:inline-block;width:9px;height:9px;border-radius:50%;background:currentColor;margin-right:8px}#live.on{color:var(--buy)}#live.off{color:var(--sell)}
+.hero{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:clamp(20px,4vw,56px);align-items:center;margin-top:16px}
+#price{font-size:clamp(44px,8vw,76px);font-weight:700;line-height:1.05}
+#say{font-size:18px;margin:8px 0 20px}
+svg{display:block;width:100%;height:auto}svg text{font:500 13px "IBM Plex Sans Thai",sans-serif;fill:var(--dim)}
+.tabs{display:flex;gap:8px;margin-bottom:10px}
+button{font:inherit;font-weight:600;min-height:44px;padding:0 18px;border-radius:10px;border:1px solid var(--line);background:none;color:var(--ink);cursor:pointer}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg)}button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.z{border-top:1px solid var(--line);padding:14px 0}.z b{font-size:20px}.z p{margin:4px 0 0;color:var(--dim)}.z .st{float:right;font-size:14px;color:var(--dim)}.z .hot{color:var(--gold);font-weight:700}
+.SELL{color:var(--sell)}.BUY{color:var(--buy)}
+.deep{background:var(--deep)}.wrap{overflow-x:auto}
+table{border-collapse:collapse;width:100%;min-width:720px}th,td{text-align:right;padding:11px 12px;border-bottom:1px solid var(--line);white-space:nowrap}th{font-size:14px;font-weight:500;color:var(--dim)}th:first-child,td:first-child,th:nth-child(2),td:nth-child(2){text-align:left;padding-left:0}
+#sum{color:var(--dim);margin:-8px 0 14px}.none{color:var(--dim)}
+pre{overflow-x:auto;background:var(--bg);padding:16px;border-radius:10px;font-size:14px;line-height:1.5}
+footer{color:var(--dim);font-size:14px}a{color:var(--gold)}
+@media(max-width:760px){.hero{grid-template-columns:minmax(0,1fr)}}
+</style></head><body>
+<div class="band"><div class="in">
+<header><h1>XAUUSD โซนเข้าจากฟิโบ</h1><div id="live" role="status">กำลังโหลด</div></header>
+<div class="hero"><div><div class="tabs" id="tabs"></div><svg id="ring" viewBox="0 0 560 480" role="img" aria-label="วงฟิโบกับราคาปัจจุบัน"></svg></div>
+<div><div id="price">-</div><p id="say"></p><div id="zones"></div><button id="bell">เปิดแจ้งเตือนในเบราว์เซอร์</button></div></div>
+</div></div>
+<div class="band deep"><div class="in"><h2>Signal</h2><p id="sum"></p><div class="wrap" id="list"></div></div></div>
+<div class="band"><div class="in"><h2>Hook ส่งออก</h2>
+<p>เมื่อเกิด signal ใหม่ ถึง TP หรือโดน SL ระบบจะส่ง POST แบบ JSON ไปยังปลายทางที่ตั้งไว้ รองรับเว็บฮุคทั่วไป, Discord และ Telegram ที่อยู่ปลายทางเก็บในเครื่อง ไม่แสดงบนเว็บนี้</p>
+<pre id="hook"></pre>
+<p>ถ้าอยากดึงข้อมูลเอง ใช้ <a id="json" href="#">signals.json</a></p></div></div>
+<footer class="band deep"><div class="in">โซนเข้า = วง 78.6-88.7, SL = วง 113, TP1 = กลางขา, TP2 = วง 78.6 ฝั่งตรงข้าม คำนวณจากฟิโบที่ตีบน TradingView ผลในตารางไม่รวมสเปรด ใช้ประกอบการตัดสินใจ ไม่ใช่คำแนะนำการลงทุน และไม่รับประกันกำไร</div></footer>
+<script>{
+const REPO='Pondjeloy/xau-fib-signal',API=`https://api.github.com/repos/${REPO}/contents/signals.json?ref=data`,RAW=`https://raw.githubusercontent.com/${REPO}/data/signals.json`;
+const $=i=>document.getElementById(i),f=n=>Number(n).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),side=s=>s==='BUY'?'BUY':'SELL';
+const ST={WAIT:'ราคายังไม่ถึงโซน',ZONE:'ราคาอยู่ในโซน',PAST:'เลยโซน แต่ยังไม่ถึง SL',BROKEN:'ราคาผ่าน SL แล้ว โซนใช้ไม่ได้'};
+const RS={OPEN:'รอผล',TP1:'ถึง TP1 ยังถืออยู่',TP2:'ถึง TP2',SL:'โดน SL',BACK:'ถึง TP1 แล้วกลับมา SL',UNKNOWN:'ไม่ทราบผล (ระบบหยุด)'};
+const TR={UP:'ขาขึ้น',DOWN:'ขาลง',MIXED:'ไม่ชัด',UNKNOWN:'อ่านไม่ได้'};
+let D=null,tf='M15',known=null;
+function ring(){
+  const z=D.zones.filter(x=>x.tf===tf),s=$('ring');if(!z.length){s.innerHTML='<text x="20" y="240">ยังไม่มีฟิโบใน '+esc(tf)+'</text>';return}
+  const [a,b]=z[0].leg.map(Math.log),c=(a+b)/2,r=Math.abs(a-b)/2,R=175,cx=215,cy=240,y=k=>cy-k*R;
+  const o=(k,col,w,op=1)=>`<circle cx="${cx}" cy="${cy}" r="${k*R}" fill="none" stroke="${col}" stroke-width="${w}" opacity="${op}"/>`;
+  const p=k=>f(Math.exp(c+k*r)),lab=(k,t,cls)=>`<text x="424" y="${y(k)+4}" ${cls?`style="fill:var(--${cls})"`:''}>${t} ${p(k)}</text>`;
+  const w=.101*R,m=.8365;let q=(Math.log(D.price)-c)/r,off=Math.abs(q)>1.27;q=Math.max(-1.27,Math.min(1.27,q));
+  s.innerHTML=`<defs><clipPath id="u"><rect width="560" height="${cy}"/></clipPath><clipPath id="d"><rect y="${cy}" width="560" height="${cy}"/></clipPath></defs>`+
+   [.236,.618].map(k=>o(k,'var(--line)',1.5)).join('')+`<g clip-path="url(#u)">${o(m,'var(--sell)',w)}</g><g clip-path="url(#d)">${o(m,'var(--buy)',w)}</g>`+o(1.13,'var(--dim)',1.5,.7)+
+   `<circle cx="${cx}" cy="${cy}" r="4" fill="var(--ink)"/>`+lab(1.13,'SL')+lab(m,'SELL','sell')+lab(0,'TP1')+lab(-m,'BUY','buy')+lab(-1.13,'SL')+
+   `<line x1="0" x2="416" y1="${y(q)}" y2="${y(q)}" stroke="var(--gold)" stroke-width="2.5"/><text x="4" y="${y(q)-8}" style="fill:var(--gold);font-weight:700;font-size:15px">${f(D.price)}${off?' (นอกกรอบ)':''}</text>`;
+}
+function show(){
+  const age=Date.now()/1000-D.updated,on=D.running&&age<660;
+  $('live').className=on?'on':'off';$('live').textContent=(on?'ทำงาน':'ระบบเฝ้ากราฟหยุดอยู่')+' อัปเดต '+new Date(D.updated*1000).toLocaleString('th-TH',{dateStyle:'short',timeStyle:'short'});
+  $('price').textContent=f(D.price);
+  const hot=D.signals.filter(g=>g.status==='OPEN'||g.status==='TP1').at(-1);
+  $('say').textContent=(hot?`${hot.side} ${hot.tf} กำลังทำงาน`:'รอ ยังไม่มี signal')+` | เทรนด์ 1H ${TR[D.trend_1h]||'-'}`;
+  const tfs=[...new Set(D.zones.map(z=>z.tf))];if(tfs.length&&!tfs.includes(tf))tf=tfs[0];
+  $('tabs').innerHTML=tfs.map(t=>`<button data-t="${esc(t)}" aria-pressed="${t===tf}">${esc(t)}</button>`).join('');
+  $('zones').innerHTML=D.zones.filter(z=>z.tf===tf).map(z=>`<div class="z"><span class="st ${z.state==='ZONE'?'hot':''}">${ST[z.state]||''}</span><b class="${side(z.side)}">${side(z.side)} ${f(z.lo)}-${f(z.hi)}</b><p>SL ${f(z.sl)} | TP1 ${f(z.tp1)} | TP2 ${f(z.tp2)}</p></div>`).join('');
+  ring();
+  const n=k=>D.signals.filter(g=>k.includes(g.status)).length;
+  $('sum').textContent=D.signals.length?`ถึง TP1 ขึ้นไป ${n(['TP1','TP2','BACK'])} | โดน SL ก่อน TP1 ${n(['SL'])} | รอผล ${n(['OPEN'])}`:'';
+  $('list').innerHTML=D.signals.length?`<table><thead><tr><th>เวลา</th><th>Signal</th><th>ราคาเข้า</th><th>SL</th><th>TP1</th><th>TP2</th><th>RR</th><th>เทรนด์ 1H</th><th>ผล</th></tr></thead><tbody>`+
+   [...D.signals].reverse().map(g=>`<tr><td>${new Date(g.time*1000).toLocaleString('th-TH',{dateStyle:'short',timeStyle:'short'})}</td><td class="${side(g.side)}"><b>${side(g.side)} ${esc(g.tf)}</b></td>${[g.entry,g.sl,g.tp1,g.tp2].map(v=>`<td>${f(v)}</td>`).join('')}<td>${esc(g.rr1)} / ${esc(g.rr2)}</td><td>${g.with_trend?'ตาม':'ไม่ตาม'}</td><td>${RS[g.status]||''}</td></tr>`).join('')+'</tbody></table>':'<p class="none">ยังไม่มี signal ระบบจะบันทึกเมื่อราคาเดินเข้าโซน</p>';
+}
+async function load(){
+  try{
+    let r=await fetch(API,{headers:{Accept:'application/vnd.github.raw+json'},cache:'no-store'});
+    if(!r.ok)r=await fetch(RAW+'?t='+Math.floor(Date.now()/60000));if(!r.ok)throw 0;
+    const d=await r.json();if(D&&d.updated<D.updated)return show();D=d;show();
+    const ids=D.signals.map(g=>g.id);
+    if(known&&'Notification'in window&&Notification.permission==='granted')for(const g of D.signals)if(!known.includes(g.id))try{new Notification(`${g.side} ${g.tf} XAUUSD`,{body:`เข้า ${f(g.entry)} SL ${f(g.sl)} TP1 ${f(g.tp1)}`})}catch{}
+    known=ids;
+  }catch{if(D)show();else{$('live').className='off';$('live').textContent='โหลดข้อมูลไม่ได้ จะลองใหม่เอง'}}
+}
+$('tabs').onclick=e=>{const t=e.target.dataset.t;if(t){tf=t;show()}};
+const bell=()=>{if(!('Notification'in window))$('bell').hidden=true;else if(Notification.permission!=='default'){$('bell').disabled=true;$('bell').textContent=Notification.permission==='granted'?'เปิดแจ้งเตือนแล้ว (ต้องเปิดหน้านี้ค้างไว้)':'เบราว์เซอร์บล็อกการแจ้งเตือน'}};
+$('bell').onclick=async()=>{await Notification.requestPermission();bell()};bell();
+$('json').href=RAW;
+$('hook').textContent=JSON.stringify({event:'SIGNAL | TP1 | TP2 | SL | BACK',symbol:'XAUUSD',sent_at:1798600000,signal:{id:'M15-SELL-1798592400',time:1798600000,tf:'M15',side:'SELL',entry:3565,lo:3564.56,hi:3566.48,sl:3571.1,tp1:3549.65,tp2:3534.8,rr1:2.5,rr2:4.9,with_trend:true,status:'OPEN',closed:null}},null,2);
+load();setInterval(load,90000);
+}</script></body></html>
