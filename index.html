@@ -39,12 +39,12 @@ footer{color:var(--dim);font-size:14px}a{color:var(--gold)}
 <p>เมื่อเกิด signal ใหม่ ถึง TP หรือโดน SL ระบบจะส่ง POST แบบ JSON ไปยังปลายทางที่ตั้งไว้ รองรับเว็บฮุคทั่วไป, Discord และ Telegram ที่อยู่ปลายทางเก็บในเครื่อง ไม่แสดงบนเว็บนี้</p>
 <pre id="hook"></pre>
 <p>ถ้าอยากดึงข้อมูลเอง ใช้ <a id="json" href="#">signals.json</a></p></div></div>
-<footer class="band deep"><div class="in">Signal เกิดเมื่อราคาเข้าโซน 1H, M15 หรือ M5 แล้วแท่ง M1 ปิดยืนยันกลับตัว โซนเข้า = วง 78.6-88.7, SL = วง 113, TP1 = กลางขา, TP2 = วง 78.6 ฝั่งตรงข้าม คำนวณจากฟิโบที่ตีบน TradingView ผลในตารางไม่รวมสเปรด ใช้ประกอบการตัดสินใจ ไม่ใช่คำแนะนำการลงทุน และไม่รับประกันกำไร</div></footer>
+<footer class="band deep"><div class="in">Signal เกิดเมื่อราคาเข้าโซน 1H, M15 หรือ M5 แล้วแท่ง M1 ปิดยืนยันกลับตัว โซนเข้า = วง 78.6-88.7, SL = วง 113, TP1 = กลางขา, TP2 = วง 78.6 ฝั่งตรงข้าม โซนที่ถูกทำลายจะพลิกเป็นฝั่งตรงข้าม ใช้ SL = วง 61.8, TP = วง 127.2 และ 161.8 คำนวณจากฟิโบที่ตีบน TradingView ผลในตารางไม่รวมสเปรด ใช้ประกอบการตัดสินใจ ไม่ใช่คำแนะนำการลงทุน และไม่รับประกันกำไร</div></footer>
 <script>{
 const REPO='Pondjeloy/xau-fib-signal',API=`https://api.github.com/repos/${REPO}/contents/signals.json?ref=data`,RAW=`https://raw.githubusercontent.com/${REPO}/data/signals.json`;
 const $=i=>document.getElementById(i),f=n=>Number(n).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),side=s=>s==='BUY'?'BUY':'SELL';
-const ST={WAIT:'ราคายังไม่ถึงโซน',ZONE:'ราคาอยู่ในโซน',M1:'เข้าโซนแล้ว กำลังดู M1',PAST:'เลยโซน แต่ยังไม่ถึง SL',BROKEN:'ราคาผ่าน SL แล้ว โซนใช้ไม่ได้'};
+const ST={WAIT:'ราคายังไม่ถึงโซน',ZONE:'ราคาอยู่ในโซน',M1:'เข้าโซนแล้ว กำลังดู M1',PAST:'เลยโซน แต่ยังไม่ถึง SL',BROKEN:'ถูกทำลายซ้ำ เลิกใช้'};
 const RS={OPEN:'รอผล',TP1:'ถึง TP1 ยังถืออยู่',TP2:'ถึง TP2',SL:'โดน SL',BACK:'ถึง TP1 แล้วกลับมา SL',UNKNOWN:'ไม่ทราบผล (ระบบหยุด)'};
 const TR={UP:'ขาขึ้น',DOWN:'ขาลง',MIXED:'ไม่ชัด',UNKNOWN:'อ่านไม่ได้'};
 let D=null,tf='M15',known=null;
@@ -53,10 +53,11 @@ function ring(){
   const [a,b]=z[0].leg.map(Math.log),c=(a+b)/2,r=Math.abs(a-b)/2,R=175,cx=215,cy=240,y=k=>cy-k*R;
   const o=(k,col,w,op=1)=>`<circle cx="${cx}" cy="${cy}" r="${k*R}" fill="none" stroke="${col}" stroke-width="${w}" opacity="${op}"/>`;
   const p=k=>f(Math.exp(c+k*r)),lab=(k,t,cls)=>`<text x="424" y="${y(k)+4}" ${cls?`style="fill:var(--${cls})"`:''}>${t} ${p(k)}</text>`;
+  const now=k=>side((z.find(x=>x.slot===k)||{side:k}).side);
   const w=.101*R,m=.8365;let q=(Math.log(D.price)-c)/r,off=Math.abs(q)>1.27;q=Math.max(-1.27,Math.min(1.27,q));
   s.innerHTML=`<defs><clipPath id="u"><rect width="560" height="${cy}"/></clipPath><clipPath id="d"><rect y="${cy}" width="560" height="${cy}"/></clipPath></defs>`+
-   [.236,.618].map(k=>o(k,'var(--line)',1.5)).join('')+`<g clip-path="url(#u)">${o(m,'var(--sell)',w)}</g><g clip-path="url(#d)">${o(m,'var(--buy)',w)}</g>`+o(1.13,'var(--dim)',1.5,.7)+
-   `<circle cx="${cx}" cy="${cy}" r="4" fill="var(--ink)"/>`+lab(1.13,'SL')+lab(m,'SELL','sell')+lab(0,'TP1')+lab(-m,'BUY','buy')+lab(-1.13,'SL')+
+   [.236,.618].map(k=>o(k,'var(--line)',1.5)).join('')+`${[['SELL','u'],['BUY','d']].map(([k,u])=>`<g clip-path="url(#${u})">${o(m,`var(--${now(k).toLowerCase()})`,w)}</g>`).join('')}`+o(1.13,'var(--dim)',1.5,.7)+
+   `<circle cx="${cx}" cy="${cy}" r="4" fill="var(--ink)"/>`+lab(1.13,'113')+lab(m,now('SELL'),now('SELL').toLowerCase())+lab(0,'กลางขา')+lab(-m,now('BUY'),now('BUY').toLowerCase())+lab(-1.13,'113')+
    `<line x1="0" x2="416" y1="${y(q)}" y2="${y(q)}" stroke="var(--gold)" stroke-width="2.5"/><text x="4" y="${y(q)-8}" style="fill:var(--gold);font-weight:700;font-size:15px">${f(D.price)}${off?' (นอกกรอบ)':''}</text>`;
 }
 function show(){
@@ -67,7 +68,7 @@ function show(){
   $('say').textContent=(hot?`${hot.side} ${hot.tf} กำลังทำงาน`:'รอ ยังไม่มี signal')+` | เทรนด์ 1H ${TR[D.trend_1h]||'-'}`;
   const tfs=[...new Set(D.zones.map(z=>z.tf))];if(tfs.length&&!tfs.includes(tf))tf=tfs[0];
   $('tabs').innerHTML=tfs.map(t=>`<button data-t="${esc(t)}" aria-pressed="${t===tf}">${esc(t)}</button>`).join('');
-  $('zones').innerHTML=D.zones.filter(z=>z.tf===tf).map(z=>`<div class="z"><span class="st ${z.state==='ZONE'||z.state==='M1'?'hot':''}">${ST[z.state]||''}</span><b class="${side(z.side)}">${side(z.side)} ${f(z.lo)}-${f(z.hi)}</b><p>SL ${f(z.sl)} | TP1 ${f(z.tp1)} | TP2 ${f(z.tp2)}</p></div>`).join('');
+  $('zones').innerHTML=D.zones.filter(z=>z.tf===tf).map(z=>`<div class="z"><span class="st ${z.state==='ZONE'||z.state==='M1'?'hot':''}">${ST[z.state]||''}</span><b class="${side(z.side)}">${side(z.side)} ${f(z.lo)}-${f(z.hi)}</b>${z.flip?` พลิกจาก ${side(z.slot)}`:''}<p>SL ${f(z.sl)} | TP1 ${f(z.tp1)} | TP2 ${f(z.tp2)}</p></div>`).join('');
   ring();
   const n=k=>D.signals.filter(g=>k.includes(g.status)).length;
   $('sum').textContent=D.signals.length?`ถึง TP1 ขึ้นไป ${n(['TP1','TP2','BACK'])} | โดน SL ก่อน TP1 ${n(['SL'])} | รอผล ${n(['OPEN'])}`:'';
